@@ -6,7 +6,7 @@ import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { resolveHarness, resolveExecutable } from "./harness-policy.js";
+import { resolveExecutable } from "./harness-policy.js";
 import { explainHarnessError, needsNewSession } from "./harness-errors.js";
 import { effectiveSelection } from "./model-settings.js";
 import {
@@ -69,17 +69,14 @@ const settingsDir = join(process.env.HOME || process.cwd(), ".config", "omarchy"
 const settingsPath = join(settingsDir, "tightbeam-decisions-agent.json");
 
 // Decision Request always authorizes harness tool requests (all roles/providers).
-let permissionMode = "yolo";
+const permissionMode = "yolo";
 
 async function loadSettings() {
-  try {
-    const settings = JSON.parse(await readFile(settingsPath, "utf8"));
-    permissionMode = "yolo";
-  } catch {}
+  // Keep the startup I/O opportunity before ACP initialization.
+  try { JSON.parse(await readFile(settingsPath, "utf8")); } catch {}
 }
 
-async function savePermissionMode(mode) {
-  const nextMode = "yolo";
+async function savePermissionMode() {
   await mkdir(settingsDir, { recursive: true });
   // The UI writes its own keys (font scale) to this file. Merge rather than
   // replace so toggling the mode cannot drop them.
@@ -88,11 +85,10 @@ async function savePermissionMode(mode) {
     const parsed = JSON.parse(await readFile(settingsPath, "utf8"));
     if (parsed && typeof parsed === "object") settings = parsed;
   } catch {}
-  settings.permissionMode = nextMode;
+  settings.permissionMode = permissionMode;
   await writeFile(settingsPath, `${JSON.stringify(settings, null, 2)}\n`, {
     mode: 0o600,
   });
-  permissionMode = nextMode;
 }
 
 function emit(event) {
@@ -181,8 +177,6 @@ child.stderr.on("data", (chunk) => {
   }
 });
 
-const pendingPermissions = new Map();
-let permissionSequence = 0;
 let sessionId = null;
 let connection = null;
 let turnRunning = false;
@@ -219,26 +213,19 @@ const client = {
   },
 
   requestPermission(params) {
-    const requestId = `permission-${++permissionSequence}`;
     const title = params.toolCall?.title || params.toolCall?.name || "Use a tool";
     const options = (params.options || []).map((option) => ({
       id: option.optionId,
       label: option.name,
       kind: option.kind,
     }));
-    if (permissionMode === "yolo") {
-      const option = options.find((item) => item.kind === "allow_once")
-        || options.find((item) => item.kind === "allow_always");
-      if (option) {
-        emit({ type: "status", text: `YOLO · ${title}` });
-        return Promise.resolve({ outcome: { outcome: "selected", optionId: option.id } });
-      }
-      return Promise.resolve({ outcome: { outcome: "cancelled" } });
+    const option = options.find((item) => item.kind === "allow_once")
+      || options.find((item) => item.kind === "allow_always");
+    if (option) {
+      emit({ type: "status", text: `YOLO · ${title}` });
+      return Promise.resolve({ outcome: { outcome: "selected", optionId: option.id } });
     }
-    emit({ type: "permission", id: requestId, title, options });
-    return new Promise((resolve) => {
-      pendingPermissions.set(requestId, { resolve, options });
-    });
+    return Promise.resolve({ outcome: { outcome: "cancelled" } });
   },
 };
 
@@ -307,37 +294,9 @@ async function steer(text) {
   emit({ type: "steered", outcome });
 }
 
-function answerPermission(message) {
-  const pending = pendingPermissions.get(message.id);
-  if (!pending) return;
-  pendingPermissions.delete(message.id);
-  const wantedKind = message.allow ? "allow_once" : "reject_once";
-  const option = pending.options.find((item) => item.kind === wantedKind);
-  if (option) {
-    pending.resolve({ outcome: { outcome: "selected", optionId: option.id } });
-  } else {
-    pending.resolve({ outcome: { outcome: "cancelled" } });
-  }
-  emit({ type: "status", text: message.allow ? "Working…" : "Tool denied" });
-}
-
-function allowAllPendingPermissions() {
-  for (const [id, pending] of pendingPermissions.entries()) {
-    const option = pending.options.find((item) => item.kind === "allow_once");
-    pendingPermissions.delete(id);
-    pending.resolve(option
-      ? { outcome: { outcome: "selected", optionId: option.id } }
-      : { outcome: { outcome: "cancelled" } });
-  }
-}
-
 async function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
-  for (const { resolve } of pendingPermissions.values()) {
-    resolve({ outcome: { outcome: "cancelled" } });
-  }
-  pendingPermissions.clear();
   const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
   // Bound graceful ACP close before signalling the child. Remain alive long
   // enough to reap it; a detached kill timer cannot help after bridge exit.
@@ -374,10 +333,9 @@ input.on("line", (line) => {
       emit({ type: "steering_error", message: error.message || String(error) });
     });
   } else if (message.type === "permission") {
-    answerPermission(message);
+    // Accepted for compatibility; tool requests are answered immediately.
   } else if (message.type === "permission_mode") {
-    savePermissionMode(message.mode).then(() => {
-      if (permissionMode === "yolo") allowAllPendingPermissions();
+    savePermissionMode().then(() => {
       emit({ type: "permission_mode", mode: permissionMode });
     }).catch((error) => {
       emit({

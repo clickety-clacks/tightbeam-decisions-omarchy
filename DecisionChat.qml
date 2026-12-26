@@ -679,8 +679,7 @@ Item {
     var viewTop = log.contentY
     var viewBottom = viewTop + Math.max(0, log.height)
     var fullyVisible = top >= viewTop - 1 && bottom <= viewBottom + 1
-    if (fullyVisible) dockedChoicesVisible = false
-    else dockedChoicesVisible = true
+    dockedChoicesVisible = !fullyVisible
   }
 
   function revealChoices() {
