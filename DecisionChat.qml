@@ -33,6 +33,8 @@ Item {
   // DecisionWindow supplies the filtered ruling options. The raw option is
   // authoritative; labels and effects are display-only content.
   property var rulingChoices: []
+  property var summaryChoiceLabels: []
+  property var summaryChoiceEffects: []
   property string summaryParent: ""
   property string summaryNotes: ""
   property int armedChoice: -1

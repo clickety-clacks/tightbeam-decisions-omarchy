@@ -71,6 +71,11 @@ const settingsPath = join(settingsDir, "tightbeam-decisions-agent.json");
 // Decision Request always authorizes harness tool requests (all roles/providers).
 const permissionMode = "yolo";
 
+async function loadSettings() {
+  // Keep the startup I/O opportunity before ACP initialization.
+  try { JSON.parse(await readFile(settingsPath, "utf8")); } catch {}
+}
+
 async function savePermissionMode() {
   await mkdir(settingsDir, { recursive: true });
   // The UI writes its own keys (font scale) to this file. Merge rather than
@@ -225,6 +230,7 @@ const client = {
 };
 
 async function start() {
+  await loadSettings();
   const stream = ndJsonStream(
     Writable.toWeb(child.stdin),
     Readable.toWeb(child.stdout),
