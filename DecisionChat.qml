@@ -33,8 +33,6 @@ Item {
   // DecisionWindow supplies the filtered ruling options. The raw option is
   // authoritative; labels and effects are display-only content.
   property var rulingChoices: []
-  property var summaryChoiceLabels: []
-  property var summaryChoiceEffects: []
   property string summaryParent: ""
   property string summaryNotes: ""
   property int armedChoice: -1
@@ -679,8 +677,7 @@ Item {
     var viewTop = log.contentY
     var viewBottom = viewTop + Math.max(0, log.height)
     var fullyVisible = top >= viewTop - 1 && bottom <= viewBottom + 1
-    if (fullyVisible) dockedChoicesVisible = false
-    else dockedChoicesVisible = true
+    dockedChoicesVisible = !fullyVisible
   }
 
   function revealChoices() {

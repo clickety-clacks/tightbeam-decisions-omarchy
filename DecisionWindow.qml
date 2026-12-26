@@ -319,7 +319,7 @@ FloatingWindow {
     return result
   }
 
-  function effectForOption(originalIndex, raw) {
+  function effectForOption(originalIndex) {
     var explainer = chat.choiceEffects || []
     if (originalIndex < explainer.length && String(explainer[originalIndex] || "").trim() !== "")
       return String(explainer[originalIndex]).trim()
@@ -342,7 +342,7 @@ FloatingWindow {
       result.push({
         rawOption: raw,
         label: label === "" ? raw : label,
-        effect: effectForOption(originalIndex, raw),
+        effect: effectForOption(originalIndex),
         originalIndex: originalIndex,
         number: index + 1
       })
@@ -732,7 +732,7 @@ FloatingWindow {
       x: Math.round((root.wideLayout ? 28 : root.narrowLayout ? 20 : 16) * root.fontScale)
       y: Math.round((root.wideLayout ? 22 : root.narrowLayout ? 18 : 16) * root.fontScale)
       width: Math.max(0, parent.width - x * 2)
-      spacing: Math.round((root.wideLayout ? 10 : root.narrowLayout ? 8 : 8) * root.fontScale)
+      spacing: Math.round((root.wideLayout ? 10 : 8) * root.fontScale)
 
       Item {
         id: eyebrow
@@ -1002,8 +1002,6 @@ FloatingWindow {
     keyBorder: root.keyBorder
     accent: root.urgent
     rulingChoices: root.choiceData
-    summaryChoiceLabels: root.choiceLabels
-    summaryChoiceEffects: root.summaryChoiceEffects
     summaryParent: root.parentSummary
     summaryNotes: root.noteSummary
     armedChoice: root.armedChoice
