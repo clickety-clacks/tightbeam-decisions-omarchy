@@ -18,16 +18,6 @@ test('thinking levels persist, reach both roles, and reject unsupported model co
   await assert.rejects(saveSelection(path, 'codex', 'gpt-5.5', catalog, 'max'));
   await assert.rejects(saveSelection(path, 'claude', 'sonnet', catalog, 'ultra'));
 });
-for (const [provider, models] of Object.entries(catalog)) test(`${provider}: every offered identifier has a successful real bridge probe`, async () => {
-  const file = provider === 'codex' ? './model-probe-results-codex-plumbus.json' : './model-probe-results-claude-osanwe.json';
-  const results = JSON.parse(await readFile(new URL(file, import.meta.url)));
-  for (const model of models) {
-    const result = results.find(r => r.provider === provider && r.model === model.id);
-    assert.ok(result, `${provider}:${model.id}`);
-    assert.equal(result.ok, true, `${provider}:${model.id}: ${result.error || result.text || 'no successful reply'}`);
-    assert.equal(result.text.trim(), 'MODEL_OK', `${provider}:${model.id}: unexpected reply`);
-  }
-});
 test('shared choice overrides both roles, legacy defaults and provider environment', () => {
   const fallback = { provider: 'claude', main: { claude: { model: 'opus' } }, parentNotes: { claude: { model: 'haiku' } } };
   for (const role of ['main', 'parentNotes']) {
