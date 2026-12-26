@@ -1,0 +1,35 @@
+name: Verify unit pruning
+
+on:
+  push:
+    branches:
+      - verify/pr-3-4604ba2
+
+jobs:
+  tests:
+    name: ${{ matrix.revision.name }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+        revision:
+          - name: baseline
+            sha: b8b0718fd10b8029c9b17312557be38fb182a40e
+          - name: candidate
+            sha: 4604ba26ae9715cecd58b266bb0b92a8a86153bc
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.revision.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Record tested revision and tools
+        run: |
+          git rev-parse HEAD
+          node --version
+          jq --version
+      - name: Run existing unit and integration cases
+        working-directory: bridge
+        run: node --test --test-reporter=tap
